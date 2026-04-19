@@ -1,0 +1,1771 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Network Inventory</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=Syne:wght@400;600;800&display=swap" rel="stylesheet" />
+  <style>
+    /* ── CSS Variables ─────────────────────────────────────── */
+    :root {
+      --bg:        #0d0f14;
+      --surface:   #161920;
+      --card:      #1c2029;
+      --border:    #262c3a;
+      --accent:    #00d4ff;
+      --accent2:   #7c3aed;
+      --danger:    #ff4757;
+      --success:   #2ed573;
+      --warn:      #ffa502;
+      --text:      #e8eaf0;
+      --muted:     #6b7280;
+      --font-head: 'Syne', sans-serif;
+      --font-mono: 'IBM Plex Mono', monospace;
+    }
+
+    /* ── Reset & Base ───────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-mono);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ── Grid background texture ───────────────────────────── */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(0,212,255,.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0,212,255,.03) 1px, transparent 1px);
+      background-size: 40px 40px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* ── Layout Wrapper ─────────────────────────────────────── */
+    .app { position: relative; z-index: 1; max-width: 1300px; margin: 0 auto; padding: 24px 20px 60px; }
+
+    /* ── Header ─────────────────────────────────────────────── */
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 36px;
+      flex-wrap: wrap;
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .logo-icon {
+      width: 46px; height: 46px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 22px;
+      box-shadow: 0 0 20px rgba(0,212,255,.3);
+    }
+
+    .logo-text h1 {
+      font-family: var(--font-head);
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+      color: var(--text);
+    }
+
+    .logo-text span {
+      font-size: 11px;
+      color: var(--accent);
+      letter-spacing: 2px;
+      text-transform: uppercase;
+    }
+
+    /* Stat pills */
+    .stats {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .stat-pill {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 50px;
+      padding: 8px 18px;
+      font-size: 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .stat-pill .num {
+      font-family: var(--font-head);
+      font-size: 18px;
+      font-weight: 800;
+      color: var(--accent);
+    }
+
+    /* ── Controls Bar ───────────────────────────────────────── */
+    .controls {
+      display: grid;
+      grid-template-columns: 1fr auto auto;
+      gap: 12px;
+      margin-bottom: 24px;
+      align-items: center;
+    }
+
+    /* Search */
+    .search-wrap {
+      position: relative;
+    }
+
+    .search-wrap .icon {
+      position: absolute;
+      left: 14px; top: 50%;
+      transform: translateY(-50%);
+      font-size: 16px;
+      opacity: .5;
+      pointer-events: none;
+    }
+
+    input[type="text"], input[type="number"], select {
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-family: var(--font-mono);
+      font-size: 13px;
+      border-radius: 8px;
+      padding: 10px 14px;
+      outline: none;
+      transition: border-color .2s;
+      width: 100%;
+    }
+
+    input[type="text"]:focus, input[type="number"]:focus, select:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(0,212,255,.1);
+    }
+
+    #searchInput { padding-left: 40px; }
+
+    .filter-select { width: auto; min-width: 150px; }
+
+    /* ── Buttons ────────────────────────────────────────────── */
+    .btn {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 600;
+      border: none;
+      border-radius: 8px;
+      padding: 10px 20px;
+      cursor: pointer;
+      transition: all .2s;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      white-space: nowrap;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      color: #fff;
+      box-shadow: 0 4px 14px rgba(0,212,255,.25);
+    }
+    .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 6px 20px rgba(0,212,255,.4); }
+
+    .btn-ghost {
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .btn-ghost:hover { border-color: var(--accent); color: var(--accent); }
+
+    .btn-danger { background: rgba(255,71,87,.15); color: var(--danger); border: 1px solid rgba(255,71,87,.3); }
+    .btn-danger:hover { background: rgba(255,71,87,.3); }
+
+    .btn-edit { background: rgba(0,212,255,.1); color: var(--accent); border: 1px solid rgba(0,212,255,.25); }
+    .btn-edit:hover { background: rgba(0,212,255,.2); }
+
+    .btn-sm { padding: 6px 12px; font-size: 12px; border-radius: 6px; }
+
+    /* ── Add / Edit Form Card ───────────────────────────────── */
+    .form-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 24px;
+      margin-bottom: 24px;
+      display: none;
+      animation: slideDown .25s ease;
+    }
+
+    .form-card.open { display: block; }
+
+    @keyframes slideDown {
+      from { opacity: 0; transform: translateY(-10px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .form-card h3 {
+      font-family: var(--font-head);
+      font-size: 16px;
+      font-weight: 700;
+      margin-bottom: 18px;
+      color: var(--accent);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+
+    .form-group label {
+      display: block;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    .form-group input, .form-group select { width: 100%; }
+
+    .validation-msg {
+      font-size: 11px;
+      color: var(--danger);
+      margin-top: 4px;
+      min-height: 16px;
+    }
+
+    .form-actions { display: flex; gap: 10px; }
+
+    /* ── Table ──────────────────────────────────────────────── */
+    .table-wrap {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+    }
+
+    .table-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 18px 22px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .table-header h2 {
+      font-family: var(--font-head);
+      font-size: 15px;
+      font-weight: 700;
+    }
+
+    .result-count {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    table { width: 100%; border-collapse: collapse; }
+
+    thead th {
+      padding: 12px 22px;
+      text-align: left;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 1.5px;
+      color: var(--muted);
+      border-bottom: 1px solid var(--border);
+      cursor: pointer;
+      user-select: none;
+      white-space: nowrap;
+    }
+
+    thead th:hover { color: var(--accent); }
+    thead th.sorted { color: var(--accent); }
+    thead th .sort-arrow { margin-left: 4px; opacity: .5; }
+    thead th.sorted .sort-arrow { opacity: 1; }
+
+    tbody tr {
+      border-bottom: 1px solid var(--border);
+      transition: background .15s;
+    }
+
+    tbody tr:last-child { border-bottom: none; }
+    tbody tr:hover { background: rgba(255,255,255,.02); }
+
+    tbody td {
+      padding: 14px 22px;
+      font-size: 13px;
+      vertical-align: middle;
+    }
+
+    .td-id { color: var(--muted); font-size: 12px; }
+
+    .td-name { font-weight: 600; max-width: 260px; }
+
+    /* Category badge */
+    .badge {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 50px;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: .5px;
+    }
+
+    /* Quantity bar */
+    .qty-wrap { display: flex; align-items: center; gap: 10px; }
+
+    .qty-bar {
+      flex: 1; max-width: 80px;
+      height: 5px;
+      background: var(--border);
+      border-radius: 99px;
+      overflow: hidden;
+    }
+
+    .qty-fill {
+      height: 100%;
+      border-radius: 99px;
+      background: linear-gradient(90deg, var(--accent2), var(--accent));
+      transition: width .4s ease;
+    }
+
+    .qty-num { font-weight: 700; min-width: 28px; text-align: right; }
+
+    /* Actions cell */
+    .td-actions { display: flex; gap: 8px; }
+
+    /* Empty state */
+    .empty-state {
+      text-align: center;
+      padding: 60px 20px;
+      color: var(--muted);
+    }
+
+    .empty-state .icon { font-size: 48px; margin-bottom: 12px; opacity: .4; }
+    .empty-state p { font-size: 14px; }
+
+    /* ── Toast ──────────────────────────────────────────────── */
+    #toast {
+      position: fixed;
+      bottom: 24px; right: 24px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 20px;
+      font-size: 13px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      transform: translateY(80px);
+      opacity: 0;
+      transition: all .3s ease;
+      z-index: 9999;
+      max-width: 320px;
+    }
+
+    #toast.show { transform: translateY(0); opacity: 1; }
+    #toast.success { border-color: var(--success); }
+    #toast.danger  { border-color: var(--danger);  }
+
+    /* ── Modal ──────────────────────────────────────────────── */
+    .modal-backdrop {
+      position: fixed; inset: 0;
+      background: rgba(0,0,0,.7);
+      backdrop-filter: blur(4px);
+      z-index: 1000;
+      display: none;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .modal-backdrop.open { display: flex; }
+
+    .modal {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 30px;
+      width: 90%; max-width: 500px;
+      animation: popIn .2s ease;
+    }
+
+    @keyframes popIn {
+      from { transform: scale(.92); opacity: 0; }
+      to   { transform: scale(1);   opacity: 1; }
+    }
+
+    .modal h3 {
+      font-family: var(--font-head);
+      font-size: 18px;
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+
+    .modal p { color: var(--muted); font-size: 13px; margin-bottom: 24px; }
+
+    .modal-form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+
+    .modal-form-grid .span2 { grid-column: span 2; }
+
+    .modal-actions { display: flex; gap: 10px; justify-content: flex-end; }
+
+    /* ── Responsive ─────────────────────────────────────────── */
+    @media (max-width: 768px) {
+      .controls { grid-template-columns: 1fr; }
+      .filter-select { width: 100%; }
+      .form-grid { grid-template-columns: 1fr; }
+      .modal-form-grid { grid-template-columns: 1fr; }
+      .modal-form-grid .span2 { grid-column: span 1; }
+      tbody td { padding: 12px 14px; }
+      .qty-bar { display: none; }
+      thead th { padding: 10px 14px; }
+    }
+
+    @media (max-width: 520px) {
+      .stats { display: none; }
+      td:nth-child(1) { display: none; }
+      th:nth-child(1) { display: none; }
+    }
+
+    /* ── User identity banner ───────────────────────────── */
+    .user-banner {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 18px;
+      margin-bottom: 20px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .user-banner .avatar {
+      width: 34px; height: 34px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--accent2), var(--accent));
+      display: flex; align-items: center; justify-content: center;
+      font-size: 15px; font-weight: 700; color: #fff;
+      flex-shrink: 0;
+    }
+    .user-banner .user-info { flex: 1; }
+    .user-banner .user-info strong { font-size: 13px; display: block; }
+    .user-banner .user-info span  { font-size: 11px; color: var(--muted); }
+    .user-banner .change-user {
+      font-size: 11px; color: var(--accent);
+      background: none; border: none; cursor: pointer;
+      font-family: var(--font-mono); text-decoration: underline;
+    }
+
+    /* ── Audit Log panel ────────────────────────────────── */
+    .log-panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      margin-top: 24px;
+      overflow: hidden;
+    }
+    .log-header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 16px 22px;
+      border-bottom: 1px solid var(--border);
+      flex-wrap: wrap; gap: 10px;
+    }
+    .log-header h2 { font-family: var(--font-head); font-size: 15px; font-weight: 700; }
+    .log-header .log-actions { display: flex; gap: 8px; }
+
+    .log-list { max-height: 380px; overflow-y: auto; }
+    .log-list::-webkit-scrollbar { width: 5px; }
+    .log-list::-webkit-scrollbar-track { background: transparent; }
+    .log-list::-webkit-scrollbar-thumb { background: var(--border); border-radius: 99px; }
+
+    .log-entry {
+      display: grid;
+      grid-template-columns: 36px 1fr auto;
+      gap: 12px;
+      align-items: start;
+      padding: 14px 22px;
+      border-bottom: 1px solid var(--border);
+      animation: fadeIn .3s ease;
+    }
+    .log-entry:last-child { border-bottom: none; }
+
+    @keyframes fadeIn { from { opacity:0; transform:translateY(-6px); } to { opacity:1; transform:none; } }
+
+    .log-icon {
+      width: 36px; height: 36px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 16px; flex-shrink: 0;
+    }
+    .log-icon.add    { background: rgba(46,213,115,.12); }
+    .log-icon.edit   { background: rgba(0,212,255,.12);  }
+    .log-icon.delete { background: rgba(255,71,87,.12);  }
+
+    .log-body { min-width: 0; }
+    .log-body .log-title {
+      font-size: 13px; font-weight: 600; margin-bottom: 4px;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .log-body .log-detail { font-size: 11px; color: var(--muted); line-height: 1.6; }
+    .log-body .log-user   { color: var(--accent); font-weight: 600; }
+
+    .log-changes { margin-top: 6px; }
+    .log-change-row { display: flex; gap: 6px; align-items: center; font-size: 11px; flex-wrap: wrap; }
+    .log-change-row .field { color: var(--muted); min-width: 65px; }
+    .log-change-row .old { color: var(--danger);  text-decoration: line-through; }
+    .log-change-row .arrow { color: var(--muted); }
+    .log-change-row .new  { color: var(--success); }
+
+    .log-time { font-size: 11px; color: var(--muted); white-space: nowrap; text-align: right; }
+
+    .log-empty {
+      text-align: center; padding: 40px; color: var(--muted); font-size: 13px;
+    }
+
+    /* ── Name prompt modal ──────────────────────────────── */
+    .name-modal-backdrop {
+      position: fixed; inset: 0;
+      background: rgba(0,0,0,.85);
+      backdrop-filter: blur(6px);
+      z-index: 2000;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .name-modal {
+      background: var(--card);
+      border: 1px solid var(--accent);
+      border-radius: 16px;
+      padding: 36px;
+      width: 90%; max-width: 400px;
+      text-align: center;
+      animation: popIn .25s ease;
+    }
+    .name-modal .nm-icon { font-size: 40px; margin-bottom: 14px; }
+    .name-modal h2 { font-family: var(--font-head); font-size: 20px; margin-bottom: 8px; }
+    .name-modal p  { font-size: 13px; color: var(--muted); margin-bottom: 22px; }
+    .name-modal input {
+      width: 100%; margin-bottom: 14px;
+      text-align: center; font-size: 15px; padding: 12px;
+    }
+
+    /* ── Login Screen ───────────────────────────────────── */
+    #loginScreen {
+      position: fixed; inset: 0; z-index: 5000;
+      background: var(--bg);
+      display: flex; align-items: center; justify-content: center;
+    }
+    #loginScreen::before {
+      content: '';
+      position: absolute; inset: 0;
+      background-image:
+        linear-gradient(rgba(0,212,255,.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0,212,255,.04) 1px, transparent 1px);
+      background-size: 40px 40px;
+    }
+    .login-card {
+      position: relative; z-index: 1;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 44px 40px;
+      width: 90%; max-width: 420px;
+      box-shadow: 0 30px 80px rgba(0,0,0,.5);
+    }
+    .login-logo {
+      text-align: center; margin-bottom: 32px;
+    }
+    .login-logo .icon {
+      width: 60px; height: 60px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      border-radius: 14px;
+      display: inline-flex; align-items: center; justify-content: center;
+      font-size: 28px; margin-bottom: 14px;
+      box-shadow: 0 0 30px rgba(0,212,255,.3);
+    }
+    .login-logo h1 { font-family: var(--font-head); font-size: 26px; font-weight: 800; }
+    .login-logo p  { font-size: 12px; color: var(--muted); letter-spacing: 2px; text-transform: uppercase; margin-top: 4px; }
+    .login-card .form-group { margin-bottom: 16px; }
+    .login-card .form-group label { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); margin-bottom: 6px; }
+    .login-card .form-group input { width: 100%; }
+    .login-error { color: var(--danger); font-size: 12px; margin-bottom: 12px; min-height: 18px; text-align: center; }
+    .login-btn { width: 100%; padding: 13px; font-size: 14px; }
+
+    /* ── User Manager Panel ─────────────────────────────── */
+    .um-backdrop {
+      position: fixed; inset: 0;
+      background: rgba(0,0,0,.75);
+      backdrop-filter: blur(6px);
+      z-index: 3000;
+      display: none; align-items: center; justify-content: center;
+    }
+    .um-backdrop.open { display: flex; }
+    .um-panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      width: 90%; max-width: 600px;
+      max-height: 85vh;
+      display: flex; flex-direction: column;
+      animation: popIn .2s ease;
+      overflow: hidden;
+    }
+    .um-head {
+      padding: 22px 26px;
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .um-head h2 { font-family: var(--font-head); font-size: 17px; font-weight: 700; }
+    .um-body { flex: 1; overflow-y: auto; padding: 20px 26px; }
+    .um-body::-webkit-scrollbar { width: 4px; }
+    .um-body::-webkit-scrollbar-thumb { background: var(--border); border-radius: 99px; }
+
+    /* Add user form inside panel */
+    .um-add-form {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+      margin-bottom: 22px;
+    }
+    .um-add-form h3 { font-size: 13px; font-weight: 700; margin-bottom: 14px; color: var(--accent); }
+    .um-form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+    .um-form-grid .span2 { grid-column: span 2; }
+    .um-role-row { display: flex; gap: 10px; align-items: center; margin-bottom: 12px; }
+    .um-role-row label { font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); }
+    .role-toggle {
+      display: flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden;
+    }
+    .role-toggle button {
+      font-family: var(--font-mono); font-size: 12px; padding: 7px 16px;
+      background: transparent; border: none; color: var(--muted); cursor: pointer; transition: all .2s;
+    }
+    .role-toggle button.active { background: var(--accent2); color: #fff; }
+
+    /* User list */
+    .um-list-title { font-size: 11px; text-transform: uppercase; letter-spacing: 1.5px; color: var(--muted); margin-bottom: 12px; }
+    .um-user-item {
+      display: flex; align-items: center; gap: 14px;
+      padding: 12px 16px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      margin-bottom: 8px;
+    }
+    .um-user-item .u-avatar {
+      width: 38px; height: 38px; border-radius: 50%; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 16px; font-weight: 700; color: #fff;
+    }
+    .um-user-item .u-info { flex: 1; min-width: 0; }
+    .um-user-item .u-name { font-size: 13px; font-weight: 600; }
+    .um-user-item .u-meta { font-size: 11px; color: var(--muted); margin-top: 2px; }
+    .role-badge {
+      font-size: 10px; font-weight: 700; padding: 3px 9px; border-radius: 50px;
+      text-transform: uppercase; letter-spacing: .5px;
+    }
+    .role-badge.admin  { background: rgba(124,58,237,.2); color: #a78bfa; border: 1px solid rgba(124,58,237,.3); }
+    .role-badge.viewer { background: rgba(0,212,255,.1);  color: var(--accent); border: 1px solid rgba(0,212,255,.2); }
+    .u-del-btn {
+      background: none; border: none; cursor: pointer; color: var(--muted);
+      font-size: 16px; padding: 4px; border-radius: 6px; transition: color .2s;
+    }
+    .u-del-btn:hover { color: var(--danger); }
+    .you-tag { font-size: 10px; color: var(--success); margin-left: 6px; }
+
+    /* Viewer restriction notice */
+    .viewer-notice {
+      background: rgba(255,165,2,.07);
+      border: 1px solid rgba(255,165,2,.25);
+      border-radius: 10px;
+      padding: 10px 16px;
+      font-size: 12px;
+      color: var(--warn);
+      margin-bottom: 18px;
+      display: none;
+    }
+
+  </style>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+</head>
+<body>
+
+<!-- ── LOGIN SCREEN ──────────────────────────────── -->
+<div id="loginScreen">
+  <div class="login-card">
+    <div class="login-logo">
+      <div class="icon">📡</div>
+      <h1>NetStock</h1>
+      <p>Network Equipment Inventory</p>
+    </div>
+    <div class="form-group">
+      <label>Username</label>
+      <input type="text" id="loginUsername" placeholder="Enter username" autocomplete="username" />
+    </div>
+    <div class="form-group">
+      <label>Password</label>
+      <input type="password" id="loginPassword" placeholder="Enter password" autocomplete="current-password" />
+    </div>
+    <div class="login-error" id="loginError"></div>
+    <button class="btn btn-primary login-btn" onclick="doLogin()">Sign In →</button>
+  </div>
+</div>
+
+<!-- ── USER MANAGER PANEL ─────────────────────────── -->
+<div class="um-backdrop" id="umPanel">
+  <div class="um-panel">
+    <div class="um-head">
+      <h2>👥 User Management</h2>
+      <button class="btn btn-ghost btn-sm" onclick="closeUM()">✕ Close</button>
+    </div>
+    <div class="um-body">
+
+      <!-- Add new user form -->
+      <div class="um-add-form">
+        <h3>＋ Create New User</h3>
+        <div class="um-form-grid">
+          <div class="form-group">
+            <label>Full Name *</label>
+            <input type="text" id="umNewName" placeholder="e.g. Ahmed Ali" />
+          </div>
+          <div class="form-group">
+            <label>Username *</label>
+            <input type="text" id="umNewUser" placeholder="e.g. ahmed" autocomplete="off" />
+          </div>
+          <div class="form-group">
+            <label>Password *</label>
+            <input type="password" id="umNewPass" placeholder="Min. 4 characters" autocomplete="new-password" />
+          </div>
+          <div class="form-group">
+            <label>Confirm Password *</label>
+            <input type="password" id="umNewPass2" placeholder="Repeat password" autocomplete="new-password" />
+          </div>
+        </div>
+        <div class="um-role-row">
+          <label>Role:</label>
+          <div class="role-toggle">
+            <button id="roleAdminBtn" class="active" onclick="setNewRole('admin')">🔑 Admin</button>
+            <button id="roleViewerBtn" onclick="setNewRole('viewer')">👁 Viewer</button>
+          </div>
+          <span style="font-size:11px;color:var(--muted);margin-left:8px;" id="roleHint">Can edit inventory</span>
+        </div>
+        <div class="login-error" id="umError" style="text-align:left"></div>
+        <button class="btn btn-primary btn-sm" onclick="createUser()">✓ Create User</button>
+      </div>
+
+      <!-- Existing users list -->
+      <div class="um-list-title">Existing Users</div>
+      <div id="umUserList"></div>
+    </div>
+  </div>
+</div>
+
+<div class="app" id="mainApp" style="display:none">
+
+  <!-- ── Header ─────────────────────────────────────── -->
+  <header>
+    <div class="logo">
+      <div class="logo-icon">📡</div>
+      <div class="logo-text">
+        <h1>NetStock</h1>
+        <span>Network Equipment Inventory</span>
+      </div>
+    </div>
+    <div class="stats">
+      <div class="stat-pill"><span class="num" id="statTotal">0</span> Total Items</div>
+      <div class="stat-pill"><span class="num" id="statQty">0</span> Total Units</div>
+      <div class="stat-pill"><span class="num" id="statCats">0</span> Categories</div>
+    </div>
+    <button class="btn btn-ghost btn-sm" onclick="openUM()" id="manageUsersBtn" style="display:none">👥 Users</button>
+    <button class="btn btn-ghost btn-sm" onclick="doLogout()">⎋ Logout</button>
+  </header>
+
+  <div class="viewer-notice" id="viewerNotice">👁 You are logged in as a <strong>Viewer</strong>. You can browse the inventory but cannot make changes.</div>
+
+  <!-- ── Who is editing? ────────────────────────────── -->
+  <div class="user-banner" id="userBanner">
+    <div class="avatar" id="userAvatar">?</div>
+    <div class="user-info">
+      <strong id="userNameDisplay">Not identified</strong>
+      <span>All your changes will be logged under this name</span>
+    </div>
+    
+  </div>
+
+    <!-- ── Controls ───────────────────────────────────── -->
+  <div class="controls">
+    <div class="search-wrap">
+      <span class="icon">🔍</span>
+      <input type="text" id="searchInput" placeholder="Search by name or category…" />
+    </div>
+    <select class="filter-select" id="filterCategory">
+      <option value="">All Categories</option>
+    </select>
+    <button class="btn btn-primary" onclick="toggleAddForm()" id="addItemBtn">
+      ＋ Add Item
+    </button>
+  </div>
+
+  <!-- ── Add Form ────────────────────────────────────── -->
+  <div class="form-card" id="addFormCard">
+    <h3>⚡ Add New Item</h3>
+    <div class="form-grid">
+      <div class="form-group">
+        <label>Item Name *</label>
+        <input type="text" id="addName" placeholder="e.g. Cisco Switch 24p" />
+        <div class="validation-msg" id="addNameMsg"></div>
+      </div>
+      <div class="form-group">
+        <label>Category *</label>
+        <select id="addCategory">
+          <option value="">— Select —</option>
+        </select>
+        <div class="validation-msg" id="addCatMsg"></div>
+      </div>
+      <div class="form-group">
+        <label>Quantity</label>
+        <select id="addQuantity"></select>
+      </div>
+    </div>
+    <div class="form-actions">
+      <button class="btn btn-primary" onclick="addItem()">✓ Save Item</button>
+      <button class="btn btn-ghost" onclick="toggleAddForm()">Cancel</button>
+    </div>
+  </div>
+
+  <!-- ── Table ──────────────────────────────────────── -->
+  <div class="table-wrap">
+    <div class="table-header">
+      <h2>Inventory</h2>
+      <div style="display:flex;align-items:center;gap:10px"><span class="result-count" id="resultCount"></span><button class="btn btn-ghost btn-sm" onclick="exportCSV()">⬇ Export Excel</button></div>
+    </div>
+    <div style="overflow-x:auto">
+      <table>
+        <thead>
+          <tr>
+            <th onclick="sortBy('id')">#<span class="sort-arrow">↕</span></th>
+            <th onclick="sortBy('name')">Name<span class="sort-arrow">↕</span></th>
+            <th onclick="sortBy('category')">Category<span class="sort-arrow">↕</span></th>
+            <th onclick="sortBy('quantity')">Quantity<span class="sort-arrow">↕</span></th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="tableBody"></tbody>
+      </table>
+    </div>
+    <div class="empty-state" id="emptyState" style="display:none">
+      <div class="icon">📭</div>
+      <p>No items found. Try adjusting your search.</p>
+    </div>
+  </div>
+
+
+  <!-- ── Audit Log ──────────────────────────────────── -->
+  <div class="log-panel">
+    <div class="log-header">
+      <h2>📋 Audit Log</h2>
+      <div class="log-actions">
+        <button class="btn btn-ghost btn-sm" onclick="exportLog()">⬇ Export</button>
+        <button class="btn btn-danger btn-sm" onclick="clearLog()">🗑 Clear Log</button>
+      </div>
+    </div>
+    <div class="log-list" id="logList">
+      <div class="log-empty" id="logEmpty">No activity recorded yet.</div>
+    </div>
+  </div>
+
+</div>
+
+<!-- ── Name Prompt Modal ────────────────────────────── -->
+<div class="name-modal-backdrop" id="nameModal">
+  <div class="name-modal">
+    <div class="nm-icon">👤</div>
+    <h2>Who are you?</h2>
+    <p>Enter your name so your changes are tracked in the audit log.</p>
+    <input type="text" id="nameInput" placeholder="Your name…" maxlength="40" />
+    <button class="btn btn-primary" style="width:100%" onclick="saveUsername()">Continue</button>
+  </div>
+</div>
+
+<!-- ── Edit Modal ──────────────────────────────────── -->
+<div class="modal-backdrop" id="editModal">
+  <div class="modal">
+    <h3>✏️ Edit Item</h3>
+    <p>Update the details for this inventory item.</p>
+    <div class="modal-form-grid">
+      <div class="form-group span2">
+        <label>Item Name *</label>
+        <input type="text" id="editName" />
+        <div class="validation-msg" id="editNameMsg"></div>
+      </div>
+      <div class="form-group">
+        <label>Category *</label>
+        <select id="editCategory"></select>
+        <div class="validation-msg" id="editCatMsg"></div>
+      </div>
+      <div class="form-group">
+        <label>Quantity</label>
+        <select id="editQuantity"></select>
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeEditModal()">Cancel</button>
+      <button class="btn btn-primary" onclick="saveEdit()">✓ Update</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── Toast ──────────────────────────────────────── -->
+<div id="toast"></div>
+
+<script>
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+//  DATA — persisted to localStorage
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+const DATA_KEY = 'netstock_inventory';
+const CATS_KEY = 'netstock_categories';
+const LOG_KEY  = 'netstock_audit_log';
+const USER_KEY = 'netstock_username';
+
+
+let inventory  = [];
+let categories = [];
+let auditLog   = [];
+let currentUser = 'Unknown';
+let editingId  = null;
+let sortKey    = 'id';
+let sortDir    = 1;
+
+// Quantity options: 0–200
+const QTY_OPTIONS = Array.from({ length: 201 }, (_, i) => i);
+
+// ── Category colour palette ──────────────────────────
+const CAT_COLORS = {
+  'Networking':  ['#00d4ff22','#00d4ff'],
+  'Cables':      ['#7c3aed22','#a78bfa'],
+  'Fiber':       ['#0891b222','#22d3ee'],
+  'Cameras':     ['#dc262622','#f87171'],
+  'Power':       ['#d9770622','#fb923c'],
+  'Hardware':    ['#15803d22','#4ade80'],
+  'Electrical':  ['#b4500022','#fb923c'],
+  'Displays':    ['#701a7522','#e879f9'],
+  'Audio':       ['#1e3a5f22','#60a5fa'],
+  'Remotes':     ['#7f6d0022','#fbbf24'],
+  'Accessories': ['#1f2d0022','#a3e635'],
+  'Devices':     ['#3730a322','#818cf8'],
+  'Tools':       ['#44403c22','#a8a29e'],
+};
+
+function catBadgeStyle(cat) {
+  const [bg, clr] = CAT_COLORS[cat] || ['#ffffff11','#aaa'];
+  return `background:${bg};color:${clr};border:1px solid ${clr}33;`;
+}
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+//  DEFAULT DATA — embedded directly so the app works
+//  when opened as a local file (no server needed).
+//  localStorage is layered on top to preserve edits.
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+const DEFAULT_CATEGORIES = [
+  "Accessories","Audio","Cables","Cameras","Devices",
+  "Displays","Electrical","Fiber","Hardware","Networking",
+  "Power","Remotes","Tools"
+];
+
+const DEFAULT_INVENTORY = [
+  { id:1,  name:"طقم مفكات",                        category:"Tools",       quantity:1   },
+  { id:2,  name:"كرتونة كبل ethernet",              category:"Cables",      quantity:10  },
+  { id:3,  name:"Router TP-Link TL-MR6400",         category:"Networking",  quantity:51  },
+  { id:4,  name:"علبة كهرباء بوش",                  category:"Electrical",  quantity:2   },
+  { id:5,  name:"جهاز Vitec",                       category:"Devices",     quantity:1   },
+  { id:6,  name:"شاشات قاعة + مشتملاتها",           category:"Displays",    quantity:7   },
+  { id:7,  name:"علبة RG",                          category:"Cables",      quantity:24  },
+  { id:8,  name:"سماعات بوش",                       category:"Audio",       quantity:5   },
+  { id:9,  name:"كاميرات Hanwha",                   category:"Cameras",     quantity:7   },
+  { id:10, name:"كاميرا بوش",                       category:"Cameras",     quantity:1   },
+  { id:11, name:"Access Point TP-Link",             category:"Networking",  quantity:44  },
+  { id:12, name:"حامل Rack",                        category:"Hardware",    quantity:1   },
+  { id:13, name:"كرتونة قعدة كاميرا كاملة",         category:"Cameras",     quantity:3   },
+  { id:14, name:"Pole Adapter Large",               category:"Hardware",    quantity:3   },
+  { id:15, name:"ستاند كاميرا صغيره",               category:"Cameras",     quantity:3   },
+  { id:16, name:"طبق فايبر بمشتملاته",              category:"Fiber",       quantity:2   },
+  { id:17, name:"Huawei Switch",                    category:"Networking",  quantity:1   },
+  { id:18, name:"Power Beam + مشتملاته",            category:"Networking",  quantity:1   },
+  { id:19, name:"Cisco Power Supply",               category:"Power",       quantity:3   },
+  { id:20, name:"ريموت عادي Samsung",               category:"Remotes",     quantity:6   },
+  { id:21, name:"Remote Bosch كبير",                category:"Remotes",     quantity:1   },
+  { id:22, name:"Remote Bosch صغير",                category:"Remotes",     quantity:2   },
+  { id:23, name:"CH-GT-SALP-05 كابل فايبر",        category:"Fiber",       quantity:15  },
+  { id:24, name:"LC04-LC04-S2-L5 كابل فايبر",      category:"Fiber",       quantity:20  },
+  { id:25, name:"IF0.90M4-2HLCUSX كابل فايبر",     category:"Fiber",       quantity:26  },
+  { id:26, name:"SFP Fiber Cable",                  category:"Fiber",       quantity:1   },
+  { id:27, name:"كابل فايبر",                       category:"Fiber",       quantity:4   },
+  { id:28, name:"Adaptor Power Beam",               category:"Networking",  quantity:2   },
+  { id:29, name:"Cable Ethernet 1m Green",         category:"Cables",      quantity:100 },
+  { id:30, name:"Cable Ethernet 1m White",         category:"Cables",      quantity:12  },
+  { id:31, name:"Cable Ethernet 3m",               category:"Cables",      quantity:85  },
+  { id:32, name:"Switch 24 Port Cisco",            category:"Networking",  quantity:4   },
+  { id:33, name:"Switch 24 Port TP-Link",          category:"Networking",  quantity:6   },
+  { id:34, name:"كرتونة تاب وقلم فاضيه",            category:"Devices",     quantity:1   },
+  { id:35, name:"Switch 10 Port TP-Link",          category:"Networking",  quantity:11  },
+  { id:36, name:"Power Supply Cisco",              category:"Power",       quantity:5   },
+  { id:37, name:"Access Point Cisco",              category:"Networking",  quantity:7   },
+  { id:38, name:"Cable Power",                     category:"Power",       quantity:2   },
+  { id:39, name:"قاعدة Access Point معدن",         category:"Hardware",    quantity:7   },
+  { id:40, name:"Mouse Pad",                       category:"Accessories", quantity:1   },
+  { id:41, name:"Mouse Wireless (without dongle)", category:"Accessories", quantity:2   },
+  { id:42, name:"Phase Split",                     category:"Electrical",  quantity:4   },
+  { id:43, name:"Firewall Modicon Networking",     category:"Networking",  quantity:2   },
+  { id:44, name:"Switch Shelf Small",              category:"Hardware",    quantity:19  },
+  { id:45, name:"Switch Shelf Large",              category:"Hardware",    quantity:3   },
+  { id:46, name:"ريموت Samsung",                    category:"Remotes",     quantity:1   }
+];
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+//  INIT — use localStorage if available, else use
+//  the embedded DEFAULT_INVENTORY above.
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+function init() {
+  // Load inventory
+  const stored     = localStorage.getItem(DATA_KEY);
+  const storedCats = localStorage.getItem(CATS_KEY);
+  if (stored) {
+    inventory  = JSON.parse(stored);
+    categories = JSON.parse(storedCats || JSON.stringify(DEFAULT_CATEGORIES));
+  } else {
+    inventory  = DEFAULT_INVENTORY;
+    categories = DEFAULT_CATEGORIES;
+    localStorage.setItem(DATA_KEY, JSON.stringify(inventory));
+    localStorage.setItem(CATS_KEY, JSON.stringify(categories));
+  }
+
+  // Load audit log
+  const storedLog = localStorage.getItem(LOG_KEY);
+  auditLog = storedLog ? JSON.parse(storedLog) : [];
+
+  // Username is now set by the auth system via applySession()
+  // No manual prompt needed
+
+  populateCategorySelects();
+  populateQtySelects();
+  render();
+  renderLog();
+}
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+//  USER IDENTITY
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+function setUser(name) {
+  currentUser = name.trim() || 'Unknown';
+  localStorage.setItem(USER_KEY, currentUser);
+  document.getElementById('userNameDisplay').textContent = currentUser;
+  document.getElementById('userAvatar').textContent = currentUser.charAt(0).toUpperCase();
+}
+
+function promptUsername() {
+  const modal = document.getElementById('nameModal');
+  document.getElementById('nameInput').value = currentUser === 'Unknown' ? '' : currentUser;
+  modal.style.display = 'flex';
+  setTimeout(() => document.getElementById('nameInput').focus(), 50);
+}
+
+function saveUsername() {
+  const val = document.getElementById('nameInput').value.trim();
+  if (!val) { document.getElementById('nameInput').style.borderColor = 'var(--danger)'; return; }
+  document.getElementById('nameInput').style.borderColor = '';
+  setUser(val);
+  document.getElementById('nameModal').style.display = 'none';
+}
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+//  AUDIT LOG
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+function logAction(type, itemName, changes) {
+  const entry = {
+    id:       Date.now(),
+    type,           // 'add' | 'edit' | 'delete'
+    user:     currentUser,
+    item:     itemName,
+    changes,        // array of { field, from, to } or null
+    timestamp: new Date().toISOString()
+  };
+  auditLog.unshift(entry);  // newest first
+  localStorage.setItem(LOG_KEY, JSON.stringify(auditLog));
+  renderLog();
+}
+
+function renderLog() {
+  const list  = document.getElementById('logList');
+  const empty = document.getElementById('logEmpty');
+
+  if (!auditLog.length) {
+    list.innerHTML = '<div class="log-empty" id="logEmpty">No activity recorded yet.</div>';
+    return;
+  }
+
+  list.innerHTML = auditLog.map(e => {
+    const iconMap  = { add: '➕', edit: '✏️', delete: '🗑️' };
+    const typeLabel = { add: 'Added', edit: 'Edited', delete: 'Deleted' };
+    const dt = new Date(e.timestamp);
+    const dateStr = dt.toLocaleDateString(undefined, { month:'short', day:'numeric', year:'numeric' });
+    const timeStr = dt.toLocaleTimeString(undefined, { hour:'2-digit', minute:'2-digit' });
+
+    let changesHtml = '';
+    if (e.changes && e.changes.length) {
+      changesHtml = '<div class="log-changes">' +
+        e.changes.map(c =>
+          `<div class="log-change-row">
+            <span class="field">${escHtml(c.field)}:</span>
+            <span class="old">${escHtml(String(c.from))}</span>
+            <span class="arrow">→</span>
+            <span class="new">${escHtml(String(c.to))}</span>
+          </div>`
+        ).join('') +
+        '</div>';
+    }
+
+    return `
+      <div class="log-entry">
+        <div class="log-icon ${e.type}">${iconMap[e.type] || '•'}</div>
+        <div class="log-body">
+          <div class="log-title">${typeLabel[e.type]}: ${escHtml(e.item)}</div>
+          <div class="log-detail">by <span class="log-user">${escHtml(e.user)}</span>${changesHtml}</div>
+        </div>
+        <div class="log-time">${dateStr}<br>${timeStr}</div>
+      </div>`;
+  }).join('');
+}
+
+function clearLog() {
+  if (!confirm('Clear the entire audit log? This cannot be undone.')) return;
+  auditLog = [];
+  localStorage.setItem(LOG_KEY, JSON.stringify(auditLog));
+  renderLog();
+  showToast('🗑 Audit log cleared.', 'danger');
+}
+
+function exportLog() {
+  if (!auditLog.length) { showToast('No log entries to export.', 'danger'); return; }
+
+  const headers = ['Timestamp', 'User', 'Action', 'Item', 'Field', 'From', 'To'];
+  const rows = [headers];
+
+  auditLog.forEach(e => {
+    const dt = new Date(e.timestamp).toLocaleString('en-GB');
+    if (e.changes && e.changes.length) {
+      e.changes.forEach(c => {
+        rows.push([dt, e.user, e.type, e.item, c.field, c.from, c.to]);
+      });
+    } else {
+      rows.push([dt, e.user, e.type, e.item, '', '', '']);
+    }
+  });
+
+  const wb = XLSX.utils.book_new();
+  const ws = XLSX.utils.aoa_to_sheet(rows);
+
+  // Column widths
+  ws['!cols'] = [
+    { wch: 20 }, { wch: 16 }, { wch: 12 },
+    { wch: 36 }, { wch: 12 }, { wch: 20 }, { wch: 20 }
+  ];
+
+  XLSX.utils.book_append_sheet(wb, ws, 'Audit Log');
+
+  const date = new Date().toISOString().slice(0, 10);
+  XLSX.writeFile(wb, `netstock_log_${date}.xlsx`);
+  showToast('\u2705 Log exported as Excel', 'success');
+}
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+//  PERSIST to localStorage + update data.json content
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+function persist() {
+  localStorage.setItem(DATA_KEY, JSON.stringify(inventory));
+  localStorage.setItem(CATS_KEY, JSON.stringify(categories));
+  // NOTE: Browsers cannot write files directly.
+  // To update data.json on disk, copy the export below into the file.
+}
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+//  POPULATE SELECTS
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+function populateCategorySelects() {
+  const selects = ['#addCategory','#editCategory','#filterCategory'];
+  selects.forEach(sel => {
+    const el = document.querySelector(sel);
+    const isFilter = sel === '#filterCategory';
+    // keep first option
+    while (el.options.length > 1) el.remove(1);
+    categories.forEach(c => {
+      const opt = document.createElement('option');
+      opt.value = c; opt.textContent = c;
+      el.appendChild(opt);
+    });
+  });
+}
+
+function populateQtySelects() {
+  ['#addQuantity','#editQuantity'].forEach(sel => {
+    const el = document.querySelector(sel);
+    el.innerHTML = '';
+    QTY_OPTIONS.forEach(n => {
+      const opt = document.createElement('option');
+      opt.value = n; opt.textContent = n;
+      el.appendChild(opt);
+    });
+    el.value = 1; // default
+  });
+}
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+//  RENDER TABLE
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+function getFiltered() {
+  const q   = document.getElementById('searchInput').value.trim().toLowerCase();
+  const cat = document.getElementById('filterCategory').value;
+
+  return inventory
+    .filter(item => {
+      const matchSearch = !q || item.name.toLowerCase().includes(q) || item.category.toLowerCase().includes(q);
+      const matchCat    = !cat || item.category === cat;
+      return matchSearch && matchCat;
+    })
+    .sort((a, b) => {
+      const va = typeof a[sortKey] === 'string' ? a[sortKey].toLowerCase() : a[sortKey];
+      const vb = typeof b[sortKey] === 'string' ? b[sortKey].toLowerCase() : b[sortKey];
+      return (va < vb ? -1 : va > vb ? 1 : 0) * sortDir;
+    });
+}
+
+const MAX_QTY = 200; // for bar scaling
+
+function render() {
+  const filtered = getFiltered();
+  const tbody    = document.getElementById('tableBody');
+  const empty    = document.getElementById('emptyState');
+  const count    = document.getElementById('resultCount');
+
+  count.textContent = `${filtered.length} of ${inventory.length} items`;
+
+  if (filtered.length === 0) {
+    tbody.innerHTML = '';
+    empty.style.display = 'block';
+  } else {
+    empty.style.display = 'none';
+    tbody.innerHTML = filtered.map(item => {
+      const pct = Math.min(100, (item.quantity / MAX_QTY) * 100).toFixed(1);
+      return `
+        <tr>
+          <td class="td-id">${String(item.id).padStart(2,'0')}</td>
+          <td class="td-name">${escHtml(item.name)}</td>
+          <td><span class="badge" style="${catBadgeStyle(item.category)}">${escHtml(item.category)}</span></td>
+          <td>
+            <div class="qty-wrap">
+              <div class="qty-bar"><div class="qty-fill" style="width:${pct}%"></div></div>
+              <span class="qty-num">${item.quantity}</span>
+            </div>
+          </td>
+          <td>
+            <div class="td-actions">
+              ${window._isAdmin !== false ? `
+                <button class="btn btn-edit btn-sm" onclick="openEditModal(${item.id})">✏️ Edit</button>
+                <button class="btn btn-danger btn-sm" onclick="deleteItem(${item.id})">🗑</button>
+              ` : '<span style="font-size:11px;color:var(--muted)">View only</span>'}
+            </div>
+          </td>
+        </tr>`;
+    }).join('');
+  }
+
+  updateStats();
+  updateSortHeaders();
+}
+
+function updateStats() {
+  document.getElementById('statTotal').textContent = inventory.length;
+  document.getElementById('statQty').textContent   = inventory.reduce((s,i) => s + i.quantity, 0);
+  document.getElementById('statCats').textContent  = categories.length;
+}
+
+function updateSortHeaders() {
+  document.querySelectorAll('thead th').forEach(th => {
+    th.classList.remove('sorted');
+    const k = th.getAttribute('onclick')?.match(/'(\w+)'/)?.[1];
+    if (k === sortKey) {
+      th.classList.add('sorted');
+      th.querySelector('.sort-arrow').textContent = sortDir === 1 ? '↑' : '↓';
+    } else {
+      const a = th.querySelector('.sort-arrow');
+      if (a) a.textContent = '↕';
+    }
+  });
+}
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+//  SORT
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+function sortBy(key) {
+  if (sortKey === key) sortDir *= -1;
+  else { sortKey = key; sortDir = 1; }
+  render();
+}
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+//  ADD ITEM
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+function toggleAddForm() {
+  const card = document.getElementById('addFormCard');
+  card.classList.toggle('open');
+  if (card.classList.contains('open')) {
+    document.getElementById('addName').focus();
+    document.getElementById('addQuantity').value = 1;
+  }
+}
+
+function addItem() {
+  if (!window._isAdmin) { showToast('Viewers cannot add items.', 'danger'); return; }
+  const name = document.getElementById('addName').value.trim();
+  const cat  = document.getElementById('addCategory').value;
+  const qty  = parseInt(document.getElementById('addQuantity').value);
+  let valid  = true;
+
+  // Validation
+  document.getElementById('addNameMsg').textContent = '';
+  document.getElementById('addCatMsg').textContent  = '';
+
+  if (!name) {
+    document.getElementById('addNameMsg').textContent = 'Item name is required.';
+    valid = false;
+  }
+  if (!cat) {
+    document.getElementById('addCatMsg').textContent = 'Please select a category.';
+    valid = false;
+  }
+  if (!valid) return;
+
+  const newId = inventory.length ? Math.max(...inventory.map(i => i.id)) + 1 : 1;
+  inventory.push({ id: newId, name, category: cat, quantity: qty });
+  persist();
+  render();
+  logAction('add', name, [
+    { field: 'Category', from: '-', to: cat },
+    { field: 'Quantity', from: '-', to: qty }
+  ]);
+  showToast(`✅ "${name}" added to inventory.`, 'success');
+
+  // Reset form
+  document.getElementById('addName').value = '';
+  document.getElementById('addCategory').value = '';
+  document.getElementById('addQuantity').value = 1;
+  document.getElementById('addFormCard').classList.remove('open');
+}
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+//  EDIT ITEM
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+function openEditModal(id) {
+  const item = inventory.find(i => i.id === id);
+  if (!item) return;
+  editingId = id;
+
+  document.getElementById('editName').value     = item.name;
+  document.getElementById('editCategory').value = item.category;
+  document.getElementById('editQuantity').value = item.quantity;
+  document.getElementById('editNameMsg').textContent = '';
+  document.getElementById('editCatMsg').textContent  = '';
+
+  document.getElementById('editModal').classList.add('open');
+}
+
+function closeEditModal() {
+  document.getElementById('editModal').classList.remove('open');
+  editingId = null;
+}
+
+function saveEdit() {
+  if (!window._isAdmin) { showToast('Viewers cannot edit items.', 'danger'); return; }
+  const name = document.getElementById('editName').value.trim();
+  const cat  = document.getElementById('editCategory').value;
+  const qty  = parseInt(document.getElementById('editQuantity').value);
+  let valid  = true;
+
+  document.getElementById('editNameMsg').textContent = '';
+  document.getElementById('editCatMsg').textContent  = '';
+
+  if (!name) { document.getElementById('editNameMsg').textContent = 'Name is required.'; valid = false; }
+  if (!cat)  { document.getElementById('editCatMsg').textContent  = 'Category required.'; valid = false; }
+  if (!valid) return;
+
+  const item = inventory.find(i => i.id === editingId);
+  // Compute what actually changed for the log
+  const changes = [];
+  if (item.name     !== name) changes.push({ field: 'Name',     from: item.name,     to: name });
+  if (item.category !== cat)  changes.push({ field: 'Category', from: item.category, to: cat  });
+  if (item.quantity !== qty)  changes.push({ field: 'Quantity', from: item.quantity, to: qty  });
+  Object.assign(item, { name, category: cat, quantity: qty });
+  persist();
+  render();
+  if (changes.length) logAction('edit', name, changes);
+  showToast(`✅ "${name}" updated.`, 'success');
+  closeEditModal();
+}
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+//  DELETE ITEM
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+function deleteItem(id) {
+  if (!window._isAdmin) { showToast('Viewers cannot delete items.', 'danger'); return; }
+  const item = inventory.find(i => i.id === id);
+  if (!item) return;
+  if (!confirm(`Delete "${item.name}"?`)) return;
+  const deletedName = item.name;
+  inventory = inventory.filter(i => i.id !== id);
+  persist();
+  render();
+  logAction('delete', deletedName, null);
+  showToast(`🗑 "${deletedName}" removed.`, 'danger');
+}
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+//  TOAST
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+let toastTimer;
+function showToast(msg, type = 'success') {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className   = `show ${type}`;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.className = '', 3000);
+}
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+//  HELPERS
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+function escHtml(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+//  EXPORT CSV
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+function exportCSV() {
+  const headers = ['ID', 'Name', 'Category', 'Quantity'];
+  const data = [headers, ...inventory.map(item => [
+    item.id,
+    item.name,
+    item.category,
+    item.quantity
+  ])];
+
+  const wb = XLSX.utils.book_new();
+  const ws = XLSX.utils.aoa_to_sheet(data);
+
+  // Column widths
+  ws['!cols'] = [{ wch: 6 }, { wch: 40 }, { wch: 16 }, { wch: 10 }];
+
+  XLSX.utils.book_append_sheet(wb, ws, 'Inventory');
+
+  const date = new Date().toISOString().slice(0, 10);
+  XLSX.writeFile(wb, `netstock_inventory_${date}.xlsx`);
+  showToast('\u2705 Inventory exported as Excel', 'success');
+}
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+//  EVENT LISTENERS
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+document.getElementById('searchInput').addEventListener('input', render);
+document.getElementById('filterCategory').addEventListener('change', render);
+
+// Close modal on backdrop click
+document.getElementById('editModal').addEventListener('click', function(e) {
+  if (e.target === this) closeEditModal();
+});
+
+// Keyboard shortcut: Escape closes modal
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') closeEditModal();
+});
+
+// Enter key on name modal
+document.getElementById('nameInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter') saveUsername();
+});
+
+// Close name modal on backdrop click
+document.getElementById('nameModal').addEventListener('click', function(e) {
+  if (e.target === this && currentUser !== 'Unknown') saveUsername();
+});
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+//  CREDENTIALS & AUTH SYSTEM
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+const USERS_KEY   = 'netstock_users';
+const SESSION_KEY = 'netstock_session';
+
+// Simple hash — good enough for local-file security
+function hashPass(pass) {
+  let h = 0;
+  for (let i = 0; i < pass.length; i++) {
+    h = (Math.imul(31, h) + pass.charCodeAt(i)) | 0;
+  }
+  return h.toString(36) + pass.length;
+}
+
+// Load users from localStorage, seed default admin if none exist
+function loadUsers() {
+  const stored = localStorage.getItem(USERS_KEY);
+  if (stored) return JSON.parse(stored);
+  // Default admin on first run
+  const defaults = [{
+    id: 1,
+    name: 'Administrator',
+    username: 'admin',
+    passHash: hashPass('admin123'),
+    role: 'admin',
+    createdAt: new Date().toISOString()
+  }];
+  localStorage.setItem(USERS_KEY, JSON.stringify(defaults));
+  return defaults;
+}
+
+function saveUsers(users) {
+  localStorage.setItem(USERS_KEY, JSON.stringify(users));
+}
+
+// ── LOGIN ───────────────────────────────────────────
+
+function doLogin() {
+  const username = document.getElementById('loginUsername').value.trim().toLowerCase();
+  const password = document.getElementById('loginPassword').value;
+  const errEl    = document.getElementById('loginError');
+  errEl.textContent = '';
+
+  if (!username || !password) {
+    errEl.textContent = 'Please enter username and password.';
+    return;
+  }
+
+  const users = loadUsers();
+  const user  = users.find(u => u.username.toLowerCase() === username && u.passHash === hashPass(password));
+
+  if (!user) {
+    errEl.textContent = 'Invalid username or password.';
+    document.getElementById('loginPassword').value = '';
+    return;
+  }
+
+  // Save session
+  const session = { userId: user.id, username: user.username, name: user.name, role: user.role };
+  localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+
+  applySession(session);
+  document.getElementById('loginScreen').style.display = 'none';
+  document.getElementById('loginPassword').value = '';
+  document.getElementById('loginUsername').value = '';
+}
+
+function doLogout() {
+  if (!confirm('Log out?')) return;
+  localStorage.removeItem(SESSION_KEY);
+  location.reload();
+}
+
+// ── APPLY SESSION (set UI based on role) ────────────
+
+function applySession(session) {
+  // Set current user for audit log
+  currentUser = session.name;
+  const nameEl = document.getElementById('userNameDisplay');
+  const avatarEl = document.getElementById('userAvatar');
+  if (nameEl)   nameEl.textContent   = session.name;
+  if (avatarEl) avatarEl.textContent = session.name.charAt(0).toUpperCase();
+
+  // Show/hide admin-only controls
+  const isAdmin = session.role === 'admin';
+  const manageBtn   = document.getElementById('manageUsersBtn');
+  const addBtn      = document.getElementById('addItemBtn');
+  const viewerNote  = document.getElementById('viewerNotice');
+  if (manageBtn)  manageBtn.style.display  = isAdmin ? '' : 'none';
+  if (addBtn)     addBtn.style.display     = isAdmin ? '' : 'none';
+  if (viewerNote) viewerNote.style.display = isAdmin ? 'none' : 'block';
+
+  // Role flag used in render()
+  window._isAdmin = isAdmin;
+
+  // Show the main app, hide login
+  const mainApp = document.getElementById('mainApp');
+  const loginScr = document.getElementById('loginScreen');
+  if (mainApp)  mainApp.style.display  = '';
+  if (loginScr) loginScr.style.display = 'none';
+}
+
+// ── CHECK SESSION ON LOAD ───────────────────────────
+
+function checkSession() {
+  // Always clear session on page load — login is required every time
+  localStorage.removeItem(SESSION_KEY);
+  return false; // always show login screen
+}
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+//  USER MANAGER
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+let _newRole = 'admin';
+
+function openUM() {
+  if (!window._isAdmin) return;
+  renderUMList();
+  document.getElementById('umPanel').classList.add('open');
+}
+
+function closeUM() {
+  document.getElementById('umPanel').classList.remove('open');
+  document.getElementById('umError').textContent = '';
+}
+
+function setNewRole(role) {
+  _newRole = role;
+  document.getElementById('roleAdminBtn').classList.toggle('active', role === 'admin');
+  document.getElementById('roleViewerBtn').classList.toggle('active', role === 'viewer');
+  document.getElementById('roleHint').textContent =
+    role === 'admin' ? 'Can edit inventory' : 'Read-only access';
+}
+
+function createUser() {
+  const name  = document.getElementById('umNewName').value.trim();
+  const uname = document.getElementById('umNewUser').value.trim().toLowerCase();
+  const pass  = document.getElementById('umNewPass').value;
+  const pass2 = document.getElementById('umNewPass2').value;
+  const errEl = document.getElementById('umError');
+  errEl.textContent = '';
+
+  if (!name || !uname || !pass || !pass2) { errEl.textContent = 'All fields are required.'; return; }
+  if (pass.length < 4)  { errEl.textContent = 'Password must be at least 4 characters.'; return; }
+  if (pass !== pass2)   { errEl.textContent = 'Passwords do not match.'; return; }
+  if (!/^[a-z0-9_]+$/.test(uname)) { errEl.textContent = 'Username: letters, numbers, underscore only.'; return; }
+
+  const users = loadUsers();
+  if (users.find(u => u.username.toLowerCase() === uname)) {
+    errEl.textContent = 'Username already exists.'; return;
+  }
+
+  const newUser = {
+    id: Date.now(),
+    name, username: uname,
+    passHash: hashPass(pass),
+    role: _newRole,
+    createdAt: new Date().toISOString()
+  };
+  users.push(newUser);
+  saveUsers(users);
+
+  // Clear form
+  ['umNewName','umNewUser','umNewPass','umNewPass2'].forEach(id => document.getElementById(id).value = '');
+  setNewRole('admin');
+  renderUMList();
+  showToast(`✅ User "${name}" created.`, 'success');
+}
+
+function deleteUser(id) {
+  const session = JSON.parse(localStorage.getItem(SESSION_KEY) || '{}');
+  if (id === session.userId) { showToast('Cannot delete your own account.', 'danger'); return; }
+  const users = loadUsers();
+  const user  = users.find(u => u.id === id);
+  if (!user) return;
+  if (!confirm(`Delete user "${user.name}" (@${user.username})?`)) return;
+  saveUsers(users.filter(u => u.id !== id));
+  renderUMList();
+  showToast(`🗑 User "${user.name}" deleted.`, 'danger');
+}
+
+const AVATAR_COLORS = [
+  '#7c3aed','#0891b2','#dc2626','#d97706','#15803d','#1d4ed8','#be185d'
+];
+
+function renderUMList() {
+  const users   = loadUsers();
+  const session = JSON.parse(localStorage.getItem(SESSION_KEY) || '{}');
+  const list    = document.getElementById('umUserList');
+
+  list.innerHTML = users.map((u, i) => {
+    const color   = AVATAR_COLORS[i % AVATAR_COLORS.length];
+    const isYou   = u.id === session.userId;
+    const created = new Date(u.createdAt).toLocaleDateString(undefined, { month:'short', day:'numeric', year:'numeric' });
+    return `
+      <div class="um-user-item">
+        <div class="u-avatar" style="background:${color}">${u.name.charAt(0).toUpperCase()}</div>
+        <div class="u-info">
+          <div class="u-name">
+            ${escHtml(u.name)}
+            ${isYou ? '<span class="you-tag">(you)</span>' : ''}
+          </div>
+          <div class="u-meta">@${escHtml(u.username)} · Created ${created}</div>
+        </div>
+        <span class="role-badge ${u.role}">${u.role}</span>
+        ${isYou ? '' : `<button class="u-del-btn" onclick="deleteUser(${u.id})" title="Delete user">🗑</button>`}
+      </div>`;
+  }).join('');
+}
+
+// Close UM on backdrop click
+document.getElementById('umPanel').addEventListener('click', function(e) {
+  if (e.target === this) closeUM();
+});
+
+// Enter key on login
+['loginUsername','loginPassword'].forEach(id => {
+  document.getElementById(id).addEventListener('keydown', e => {
+    if (e.key === 'Enter') doLogin();
+  });
+});
+
+// ── BOOT ──
+// Always load data first, then check if user is logged in.
+// If not logged in, login screen stays visible and app stays hidden.
+init();
+checkSession();
+</script>
+
+</body>
+</html>
